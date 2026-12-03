@@ -39,6 +39,7 @@ private fun NexusApp(context: Context) {
     val prefs = remember { context.getSharedPreferences("nexus", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf("Home") }
     var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "") ?: "") }
+    var accessToken by remember { mutableStateOf(prefs.getString("access_token", "") ?: "") }
     var memory by remember { mutableStateOf(prefs.getString("memory", "") ?: "") }
     var topic by remember { mutableStateOf("") }
     var duration by remember { mutableStateOf("30 seconds") }
@@ -100,7 +101,7 @@ private fun NexusApp(context: Context) {
                                 history.add(ChatLine(prompt, true))
                                 busy = true
                                 scope.launch {
-                                    val answer = askBackend(endpoint, prompt, memory)
+                                    val answer = askBackend(endpoint, accessToken, prompt, memory)
                                     history.add(ChatLine(answer, false))
                                     prefs.edit().putString("chat", history.joinToString("\n---\n") { it.text }).apply()
                                     busy = false
@@ -132,7 +133,7 @@ private fun NexusApp(context: Context) {
                         Button(enabled = !busy && topic.isNotBlank(), onClick = {
                             busy = true
                             scope.launch {
-                                output = askBackend(endpoint,
+                                output = askBackend(endpoint, accessToken,
                                     "MAKE VIDEO: $topic. Duration: $duration. Style: $tone. Return: hook, complete voiceover script, scene-by-scene visual prompts, on-screen captions, sound direction, title, description and platform hashtags. Keep it faceless and copyright-safe.",
                                     memory)
                                 busy = false
@@ -151,11 +152,13 @@ private fun NexusApp(context: Context) {
                     }
                     else -> {
                         Text("AI connection", color = Color(0xFFB7A7FF), fontWeight = FontWeight.Bold)
-                        Text("Enter your private backend URL. Do not paste an OpenAI API key here.", color = Color.LightGray)
+                        Text("Backend URL and private app access token. Never paste an OpenAI API key here.", color = Color.LightGray)
                         Spacer(Modifier.height(8.dp))
                         Field(endpoint, { endpoint = it }, "https://your-server.example.com", Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Field(accessToken, { accessToken = it }, "Nexus access token", Modifier.fillMaxWidth())
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = { prefs.edit().putString("endpoint", endpoint.trim().trimEnd('/')).apply(); status = "Backend address saved." }) { Text("Save connection") }
+                        Button(onClick = { prefs.edit().putString("endpoint", endpoint.trim().trimEnd('/')).putString("access_token", accessToken.trim()).apply(); status = "Connection settings saved." }) { Text("Save connection") }
                         Spacer(Modifier.height(8.dp))
                         Text(status, color = Color(0xFFB7A7FF))
                         Spacer(Modifier.height(18.dp))
@@ -185,7 +188,7 @@ private fun Field(value: String, onValue: (String) -> Unit, hint: String, modifi
         })
 }
 
-private suspend fun askBackend(endpoint: String, prompt: String, memory: String): String = withContext(Dispatchers.IO) {
+private suspend fun askBackend(endpoint: String, accessToken: String, prompt: String, memory: String): String = withContext(Dispatchers.IO) {
     if (endpoint.isBlank()) return@withContext "AI connection is not configured yet. Open Settings and add the secure Nexus backend URL. Your chat and memory stay on this phone for now."
     try {
         val url = URL(endpoint.trimEnd('/') + "/api/generate")
@@ -195,6 +198,7 @@ private suspend fun askBackend(endpoint: String, prompt: String, memory: String)
             readTimeout = 60000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-Nexus-Token", accessToken)
         }
         val body = JSONObject().put("prompt", prompt).put("memory", memory).toString()
         conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
