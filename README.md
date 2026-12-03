@@ -22,9 +22,9 @@ Run gradle assembleDebug with JDK 17 and Android SDK platform 36 installed. GitH
 
 ## Connect AI
 1. Deploy the backend/ service to a trusted HTTPS host.
-2. Set OPENAI_API_KEY as a server-side secret in the hosting dashboard. Never commit the key or paste it into the Android app.
+2. Set OPENAI_API_KEY and NEXUS_ACCESS_TOKEN as server-side secrets in the hosting dashboard. Never commit the API key or paste it into the Android app.
 3. Optionally set OPENAI_MODEL to a model enabled for your API project.
-4. Open Nexus > Settings and save the backend HTTPS URL.
+4. Open Nexus > Settings and save the backend HTTPS URL and the same NEXUS_ACCESS_TOKEN value.
 
 The OpenAI API is usage-billed separately from a ChatGPT subscription.
 
