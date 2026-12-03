@@ -1,7 +1,9 @@
 import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 
 const PORT = Number(process.env.PORT || 8080);
 const API_KEY = process.env.OPENAI_API_KEY;
+const APP_TOKEN = process.env.NEXUS_ACCESS_TOKEN;
 const MODEL = process.env.OPENAI_MODEL || "gpt-6.2-astra";
 
 const server = http.createServer(async (req, res) => {
@@ -16,9 +18,15 @@ const server = http.createServer(async (req, res) => {
   if (req.method !== "POST" || req.url !== "/api/generate") {
     res.writeHead(404); return res.end("Not found");
   }
-  if (!API_KEY) {
+  if (!API_KEY || !APP_TOKEN) {
     res.writeHead(503, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ error: "Server is missing OPENAI_API_KEY." }));
+    return res.end(JSON.stringify({ error: "Server is missing required secrets." }));
+  }
+  const suppliedToken = Buffer.from(String(req.headers["x-nexus-token"] || ""));
+  const expectedToken = Buffer.from(APP_TOKEN);
+  if (suppliedToken.length !== expectedToken.length || !timingSafeEqual(suppliedToken, expectedToken)) {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "Unauthorized." }));
   }
   try {
     let raw = "";
