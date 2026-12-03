@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -52,8 +53,16 @@ private fun NexusApp(context: Context) {
     val history = remember {
         mutableStateListOf<ChatLine>().apply {
             val saved = prefs.getString("chat", "") ?: ""
-            saved.split("\n---\n").filter { it.isNotBlank() }.takeLast(30).forEach {
-                add(ChatLine(it, false))
+            if (saved.isNotBlank()) {
+                try {
+                    val items = JSONArray(saved)
+                    for (i in 0 until items.length()) {
+                        val item = items.getJSONObject(i)
+                        add(ChatLine(item.optString("text"), item.optBoolean("fromUser")))
+                    }
+                } catch (_: Exception) {
+                    saved.split("\n---\n").filter { it.isNotBlank() }.takeLast(30).forEach { add(ChatLine(it, false)) }
+                }
             }
         }
     }
@@ -101,9 +110,16 @@ private fun NexusApp(context: Context) {
                                 history.add(ChatLine(prompt, true))
                                 busy = true
                                 scope.launch {
-                                    val answer = askBackend(endpoint, accessToken, prompt, memory)
+                                    val previous = history.dropLast(1).takeLast(10).joinToString("\n") {
+                                        (if (it.fromUser) "User: " else "Nexus: ") + it.text
+                                    }
+                                    val answer = askBackend(endpoint, accessToken, if (previous.isBlank()) prompt else "Recent conversation:\n$previous\n\nUser: $prompt", memory)
                                     history.add(ChatLine(answer, false))
-                                    prefs.edit().putString("chat", history.joinToString("\n---\n") { it.text }).apply()
+                                    val savedHistory = JSONArray()
+                                    history.takeLast(30).forEach { line ->
+                                        savedHistory.put(JSONObject().put("text", line.text).put("fromUser", line.fromUser))
+                                    }
+                                    prefs.edit().putString("chat", savedHistory.toString()).apply()
                                     busy = false
                                 }
                             }) { Text(if (busy) "…" else "Send") }
@@ -206,7 +222,7 @@ private suspend fun askBackend(endpoint: String, accessToken: String, prompt: St
         val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
         val response = stream.bufferedReader().use { it.readText() }
         if (responseCode !in 200..299) "Backend error: $response"
-        else JSONObject(response).optString("text", "The server returned an empty response.")
+        else JSONObject(response).let { it.optString("text").ifBlank { it.optString("error", "The server returned an empty response.") } }
     } catch (e: Exception) {
         "Could not reach Nexus backend: ${e.message ?: "connection failed"}. Check the server URL and internet connection."
     }
