@@ -51,14 +51,17 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 429, { error: "Too many requests. Please wait a minute and try again." });
   }
 
-  if (!API_KEY || !APP_TOKEN) {
-    return sendJson(res, 503, { error: "The server administrator has not configured the required secrets." });
+  if (!APP_TOKEN) {
+    return sendJson(res, 503, { error: "The server administrator has not configured the app access token." });
   }
 
   const suppliedToken = Buffer.from(String(req.headers["x-nexus-token"] || ""));
   const expectedToken = Buffer.from(APP_TOKEN);
   if (suppliedToken.length !== expectedToken.length || !timingSafeEqual(suppliedToken, expectedToken)) {
     return sendJson(res, 401, { error: "The app access token is not valid." });
+  }
+  if (!API_KEY) {
+    return sendJson(res, 503, { error: "The AI service key has not been configured on the server." });
   }
 
   try {
