@@ -1,39 +1,51 @@
 # Project Nexus
 
-Project Nexus is a personal Android AI assistant and short-form content studio.
+Project Nexus is a personal Android AI assistant and short-form content planning studio.
 
-## Current foundation (v0.1.0)
-- Native Android app built with Kotlin and Jetpack Compose.
-- Home chat screen.
-- Local notes/memory stored on the device.
-- Creator workflow for 15, 20, and 30 second faceless short-form video packages.
-- Secure backend integration: the mobile app never stores an OpenAI API key.
-- Node.js backend using the OpenAI Responses API.
-- GitHub Actions workflow to build a debug APK.
+## Android app — v0.2.0
 
-## Architecture
-- app/: Android client.
-- backend/: private-key server proxy.
-- render.yaml: optional Render deployment blueprint.
-- .github/workflows/build-android.yml: APK build workflow.
+- Native Android app using Kotlin and Jetpack Compose.
+- Personal AI chat interface with the last 60 messages saved locally.
+- Recent conversation context is sent with each chat request.
+- Local editable memory/preferences, saved on the phone.
+- Creator flow for 15, 20, and 30-second faceless video packages.
+- Creator output is saved locally and can be shared/exported through Android's share sheet.
+- Backend health-check button in Settings.
+- Chat history and local memory can be cleared by the user.
+- The app does not contain an OpenAI API key.
 
-## Build the Android app
-Run gradle assembleDebug with JDK 17 and Android SDK platform 36 installed. GitHub Actions also builds the debug APK on pushes to main. Download it from the workflow run's Artifacts section.
+## Backend
 
-## Connect AI
-1. Deploy the backend/ service to a trusted HTTPS host.
-2. Set OPENAI_API_KEY and NEXUS_ACCESS_TOKEN as server-side secrets in the hosting dashboard. Never commit the API key or paste it into the Android app.
-3. Optionally set OPENAI_MODEL to a model enabled for your API project.
-4. Open Nexus > Settings and save the backend HTTPS URL and the same NEXUS_ACCESS_TOKEN value.
+- Node.js 20+ HTTP service using the OpenAI Responses API.
+- Private app token checked with a timing-safe comparison.
+- Request size limit, basic per-IP rate limiting and upstream timeout.
+- `/health` health endpoint and `/api/generate` generation endpoint.
+- Default model: `gpt-6.2-sol`. Override with `OPENAI_MODEL` if needed.
 
-The OpenAI API is usage-billed separately from a ChatGPT subscription.
+## Deploy and connect AI
 
-## Planned next phases
-1. Validate the first APK on the target Android phone.
-2. Improve chat history and memory management.
-3. Add structured script/storyboard exports and reusable content presets.
-4. Add optional image/voice/video production integrations with clear cost and licensing controls.
-5. Prepare a signed release build and Play Store checklist.
+1. Deploy the `backend/` service to a trusted HTTPS host (the included `render.yaml` is a deployment blueprint).
+2. Add `OPENAI_API_KEY` as a server-side secret in the hosting dashboard.
+3. Create a long random `NEXUS_ACCESS_TOKEN` and save it as a server-side secret.
+4. Keep `OPENAI_MODEL` as `gpt-6.2-sol` or set another model available to your API project.
+5. In the Android app, open Settings and save the deployed HTTPS URL and the same private app token.
 
-## Status
-Early development scaffold. Not yet a finished or Play Store-ready application.
+Never commit an API key or put it in the Android app. OpenAI API usage is billed separately from a ChatGPT subscription.
+
+## Build APK
+
+GitHub Actions builds a debug APK on pushes to `main`. Open the Actions tab, select the latest successful **Build Android APK** run, then download the `project-nexus-debug-apk` artifact ZIP. The APK is inside the ZIP.
+
+## Current limitations — read before calling it finished
+
+- Creator produces the script, timed storyboard, visual prompts, editing plan, captions and publishing copy. It does **not** yet generate finished video files, voice tracks, images or music.
+- The backend is not live until it is deployed and the two required secrets are configured by the account owner.
+- The current APK is a debug/testing build, not a signed Play Store release.
+- The app still needs installation and real-device testing on the target phone.
+
+## Next engineering stages
+
+1. Complete the first on-device test and fix device-specific issues.
+2. Add actual image/voice/video generation integrations with cost and licensing controls.
+3. Add secure production token provisioning and a signed release build.
+4. Complete privacy disclosures, testing and Play Store preparation.
