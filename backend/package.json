@@ -1,8 +1,11 @@
 {
   "name": "project-nexus-backend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
   "engines": { "node": ">=20" }
 }
