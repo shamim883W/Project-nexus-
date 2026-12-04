@@ -4,11 +4,11 @@ import { timingSafeEqual } from "node:crypto";
 const PORT = Number(process.env.PORT || 8080);
 const API_KEY = process.env.OPENAI_API_KEY;
 const APP_TOKEN = process.env.NEXUS_ACCESS_TOKEN;
-const MODEL = process.env.OPENAI_MODEL || "gpt-6.2-astra";
+const MODEL = process.env.OPENAI_MODEL || "gpt-6.2-sol";
 
 const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Nexus-Token");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   if (req.method === "GET" && req.url === "/health") {
@@ -30,7 +30,15 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     let raw = "";
-    for await (const chunk of req) raw += chunk;
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 25000) {
+        res.writeHead(413, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Request is too large." }));
+        req.destroy();
+        return;
+      }
+    }
     const body = JSON.parse(raw || "{}");
     const prompt = body.prompt;
     const memory = body.memory || "";
@@ -52,14 +60,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(response.status, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ error: data.error?.message || "OpenAI request failed." }));
     }
-    const text = (data.output || []).flatMap(item => item.content || [])
+    const outputText = (data.output || []).flatMap(item => item.content || [])
       .filter(part => part.type === "output_text").map(part => part.text).join("\n").trim();
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ text: text || "No text was returned." }));
+    res.end(JSON.stringify({ text: outputText || "No text was returned." }));
   } catch (error) {
     res.writeHead(500, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: error.message || "Unexpected server error." }));
   }
 });
 
-server.listen(PORT, "0.0.0.0", () => console.log("Nexus backend listening on " + PORT));
+server.listen(PORT, "0.0.0.0", () => console.log("Project Nexus backend listening on " + PORT));
